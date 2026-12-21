@@ -204,6 +204,22 @@ blueprint:
           filter:
             - domain: input_select
 
+    quiet_exit_delay:
+      name: Quiet exit delay on keypad status replies
+      description: >
+        Off (default): while Alarmo is arming, the reply to the keypad's
+        own status query reports "exit delay running" with a countdown
+        and beeps. On: that reply instead reports the target armed
+        state with no countdown and no beep. Turn this on only if your
+        keypad beeps continuously after the exit delay ends when armed
+        from the keypad (reported on KEPZB-110 firmware 0x00020006; not
+        seen on 0x00020005). Side effect: no exit-delay beeps on the
+        keypad when arming from it. Arming from Alarmo itself is
+        unaffected.
+      default: false
+      selector:
+        boolean: {}
+
 mode: queued
 max: 10
 
@@ -221,6 +237,7 @@ variables:
   arm_night_mode_helper: !input arm_night_mode_helper
   arm_away_mode_default: !input arm_away_mode_default
   arm_away_mode_helper: !input arm_away_mode_helper
+  quiet_exit_delay: !input quiet_exit_delay
   valid_arm_modes: ["away", "home", "night", "vacation", "custom"]
   arm_day_mode: >
     {% set v = states(arm_day_mode_helper) if arm_day_mode_helper else '' %}
@@ -667,6 +684,10 @@ action:
                   3
                 {% elif alarm_state in ['armed_vacation', 'armed_custom_bypass', 'armed_custom'] %}
                   3
+                {% elif alarm_state == 'arming' and quiet_exit_delay %}
+                  {# Workaround: report the target state, no countdown #}
+                  {% set nxt = state_attr(alarmo_entity, 'next_state') | default('', true) %}
+                  {% if nxt == 'armed_home' %}1{% elif nxt == 'armed_night' %}2{% else %}3{% endif %}
                 {% elif alarm_state == 'arming' %}
                   4
                 {% elif alarm_state == 'pending' %}
@@ -678,7 +699,9 @@ action:
                 {% endif %}
 
               audible_notification: >
-                {% if alarm_state in ['arming', 'pending', 'triggered'] %}
+                {% if alarm_state == 'arming' and quiet_exit_delay %}
+                  0
+                {% elif alarm_state in ['arming', 'pending', 'triggered'] %}
                   1
                 {% else %}
                   0
@@ -715,7 +738,7 @@ action:
               params:
                 panel_status: "{{ panel_status | int(6) }}"
                 seconds_remaining: >
-                  {% if alarm_state in ['arming', 'pending'] %}
+                  {% if alarm_state == 'pending' or (alarm_state == 'arming' and not quiet_exit_delay) %}
                     {{ alarm_delay }}
                   {% else %}
                     0
