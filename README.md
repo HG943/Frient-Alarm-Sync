@@ -230,6 +230,21 @@ transaction: <ZCL transaction sequence number>
   all three already map to the same "armed" LED state
   (`arm_notification`/`panel_status` value `3`) throughout the
   blueprint, regardless of which one Alarmo is actually in.
+- **Quiet exit delay on keypad status replies** — off by default.
+  When on, the reply to the keypad's own status query (command 5)
+  while Alarmo is `arming` reports the *target* armed state (from
+  Alarmo's `next_state` attribute; away if absent) with no countdown
+  and no beep, instead of "exit delay running" with the delay and
+  audible flag. Reported workaround for a continuous beep that starts
+  when the exit delay ends after arming from the keypad, seen on
+  KEPZB-110 firmware `0x00020006` (contributed by a user; not
+  reproduced on `0x00020005`, where the default behavior works).
+  The suspected mechanism is that the keypad starts its own countdown
+  from that reply and keeps beeping until it gets another reply to its
+  own query, ignoring the command 4 broadcast. Not verified by the
+  maintainer. Side effects: no exit-delay beeps on the keypad when
+  arming from it; entry delay (`pending`) is unchanged. Night mode
+  untested.
 
 ## Alarmo integration notes
 
